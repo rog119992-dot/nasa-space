@@ -248,7 +248,7 @@ private fun DetailsOverlay(a: MainActivity, backdrop: Backdrop) {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(22.dp)) {
                 UiText(a.s.engineDetails, a.ink, 21, FontWeight.Medium)
                 Spacer(Modifier.height(12.dp))
-                InfoRow(a.s.engineLabel, if (a.ready) "SpaceCore (${a.s.initialized})" else a.s.notReady, a)
+                InfoRow(a.s.engineLabel, if (a.ready) a.s.initialized else a.s.notReady, a)
                 InfoRow(a.s.authStatus, a.phase.ifEmpty { a.s.unknown }, a)
                 a.error?.let {
                     Spacer(Modifier.height(8.dp))
@@ -264,11 +264,6 @@ private fun DetailsOverlay(a: MainActivity, backdrop: Backdrop) {
                         surfaceColor = Color(a.wash).copy(alpha = .58f), modifier = Modifier.weight(1f)) {
                         UiText(a.s.close, a.jade, 15, FontWeight.Medium)
                     }
-                }
-                Spacer(Modifier.height(8.dp))
-                LiquidButton(onClick = { a.restartEngine() }, backdrop = backdrop,
-                    surfaceColor = Color(a.wash).copy(alpha = .42f), modifier = Modifier.fillMaxWidth()) {
-                    UiText(a.s.restartEngine, a.jade, 14, FontWeight.Medium)
                 }
             }
         }
