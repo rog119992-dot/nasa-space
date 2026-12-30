@@ -59,6 +59,7 @@ dependencies {
     implementation files('libs/flib-release.aar')
     implementation 'com.tencent:mmkv-static:1.2.10'
     implementation 'com.google.code.gson:gson:2.10.1'
+    implementation 'androidx.appcompat:appcompat:1.7.0'
     implementation 'androidx.activity:activity-compose:1.9.3'
     implementation 'androidx.core:core-ktx:1.13.1'
     implementation 'androidx.lifecycle:lifecycle-runtime-ktx:2.8.3'
