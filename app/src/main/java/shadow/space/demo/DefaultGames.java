@@ -38,7 +38,7 @@ public final class DefaultGames {
         if (!file.isFile()) {
             Log.w("MoranLibrary", "Optional host library absent: " + file.getName()
                     + "; continuing unmodified launch for " + pkg);
-            return "未放入 " + file.getName() + "，继续原始启动";
+            return "Missing " + file.getName() + ", continuing original launch";
         }
         // Do not load into Application startup or every clone process. Only the
         // selected game's library is loaded, once in this host process.

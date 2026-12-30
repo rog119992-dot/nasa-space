@@ -14,7 +14,7 @@
     <permission android:name="ink.moran.jianghu.permission.RELAY_IDENTITY" android:protectionLevel="signature" />
     <permission android:name="ink.moran.jianghu.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" android:protectionLevel="signature" />
 
-    <application android:name="shadow.space.demo.DemoApp" android:allowBackup="false" android:label="墨染江湖" android:extractNativeLibs="true" android:icon="@drawable/moran_portrait" android:roundIcon="@drawable/moran_portrait">
+    <application android:name="shadow.space.demo.DemoApp" android:allowBackup="false" android:label="NASA Space" android:extractNativeLibs="true" android:icon="@drawable/moran_portrait" android:roundIcon="@drawable/moran_portrait">
 
         <service android:name="shadow.space.demo.CloneDispatchService" android:exported="false" android:process=":shadow_server" />
 

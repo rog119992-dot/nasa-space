@@ -28,6 +28,9 @@ class MainActivity : ComponentActivity() {
     var wash by mutableIntStateOf(0xFFDAEAE0.toInt())
     var palette by mutableIntStateOf(0)
     val theme get() = palette
+    var lang by mutableStateOf("ar")
+    val isRtl get() = lang == "ar"
+    val s get() = Strings.of(lang)
     var radius by mutableIntStateOf(23)
     var blur by mutableIntStateOf(14)
     var poem by mutableIntStateOf(0)
@@ -70,6 +73,7 @@ class MainActivity : ComponentActivity() {
         pref = getSharedPreferences("moran", Context.MODE_PRIVATE)
         page = savedInstanceState?.getInt("tab") ?: 0
         palette = pref.getInt("theme", 0)
+        lang = pref.getString("lang", "ar") ?: "ar"
         radius = pref.getInt("corner", 23)
         blur = pref.getInt("blur", 14)
         poem = pref.getInt("poem", 0)
@@ -153,6 +157,13 @@ class MainActivity : ComponentActivity() {
         tick++
     }
 
+    fun setLanguage(code: String) {
+        val normalized = if (code == "en") "en" else "ar"
+        lang = normalized
+        pref.edit().putString("lang", normalized).apply()
+        tick++
+    }
+
     fun refresh() {
         if (isDestroyed || isFinishing) return
         error = DemoApp.problem
@@ -163,7 +174,7 @@ class MainActivity : ComponentActivity() {
         try {
             if (error == null) {
                 ok = ShadowSpaceHost.isInitialized()
-                currentPhase = if (ok) ShadowSpaceHost.getActivationPhase() else "未就绪"
+                currentPhase = if (ok) ShadowSpaceHost.getActivationPhase() else s.notReady
                 if (ok) {
                     list.addAll(ShadowSpace.getClones())
                     for (p in ShadowSpace.getRunningCloneProcesses()) running.add(p.packageName + ":" + p.userId)
@@ -208,11 +219,11 @@ class MainActivity : ComponentActivity() {
         if (overlay == "picker" && !ready) return
         runSdk {
             if (ShadowSpace.getClones().any { it.packageName == pkg }) {
-                toast("已添加，无需重复创建")
+                toast(s.toastAlreadyAdded)
             } else if (ShadowSpace.createClone(pkg, 1) == null) {
-                toast("创建失败，请检查引擎状态")
+                toast(s.toastCreateFailed)
             } else {
-                toast("已添加，可前往应用页启动")
+                toast(s.toastAdded)
             }
         }
     }
@@ -240,7 +251,7 @@ class MainActivity : ComponentActivity() {
         }
         android.util.Log.i("MoranLaunch", "createAndLaunch pkg=$pkg user=$user accepted=$accepted")
         failed = if (accepted) failed - key else failed + key
-        if (!accepted) toast("启动请求失败，点应用名称可停止残留进程或重试")
+        if (!accepted) toast(s.toastLaunchFailed)
         refresh()
         scheduleRefresh()
     }

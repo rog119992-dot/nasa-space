@@ -57,7 +57,7 @@ public final class Overture extends View {
         handwriting.computeBounds(bounds, true);
         measure.setPath(handwriting, false);
         length = measure.getLength();
-        setContentDescription("hello，手写开场，轻触跳过");
+        setContentDescription("hello, tap to skip");
         setOnClickListener(view -> finish());
         clock.setDuration(2500);
         clock.setInterpolator(new LinearInterpolator());

@@ -26,6 +26,8 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -90,6 +92,9 @@ private fun GlassPanel(backdrop: Backdrop, color: Int, radius: Int, modifier: Mo
 @Composable
 fun MoranRoot(a: MainActivity) {
     val backdrop = rememberLayerBackdrop()
+    val s = a.s
+    val direction = if (a.isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr
+    CompositionLocalProvider(LocalLayoutDirection provides direction) {
     Box(Modifier.fillMaxSize().background(Color(a.bg))) {
         // Only the wallpaper is captured into the sampling layer. Controls live
         // outside it; self-sampling the same layer causes recursive rendering.
@@ -110,7 +115,7 @@ fun MoranRoot(a: MainActivity) {
             modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                 .padding(horizontal = 18.dp).padding(bottom = 18.dp).zIndex(2f)
         ) {
-            val labels = listOf("首页", "应用", "设置")
+            val labels = listOf(s.tabHome, s.tabApps, s.tabSettings)
             val icons = listOf("home", "apps", "settings")
             repeat(3) { i ->
                 LiquidBottomTab(onClick = { a.open(i) }) {
@@ -134,6 +139,7 @@ fun MoranRoot(a: MainActivity) {
                 "splash" -> SplashOverlay(a)
             }
         }
+    }
     }
 }
 
@@ -162,7 +168,7 @@ private fun PickerOverlay(a: MainActivity, backdrop: Backdrop) {
                         map[pkg] = AppItem(pkg, ri.loadLabel(pm).toString(), ri.loadIcon(pm))
                     }
                 }
-                val collator = java.text.Collator.getInstance(Locale.CHINA)
+                val collator = java.text.Collator.getInstance(if (a.isRtl) Locale("ar") else Locale.ENGLISH)
                 map.values.sortedWith { x, y -> collator.compare(x.label, y.label) }
             } catch (_: Throwable) { emptyList() }
         }
@@ -174,15 +180,15 @@ private fun PickerOverlay(a: MainActivity, backdrop: Backdrop) {
                 .padding(horizontal = 10.dp, vertical = 12.dp)) {
             Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 12.dp)) {
                 Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
-                    UiText("添加应用", a.ink, 21, FontWeight.Medium, Modifier.weight(1f))
-                    BasicText("关闭", Modifier.clickable { a.dismiss() },
+                    UiText(a.s.addApp, a.ink, 21, FontWeight.Medium, Modifier.weight(1f))
+                    BasicText(a.s.close, Modifier.clickable { a.dismiss() },
                         style = TextStyle(Color(a.jade), 16.sp))
                 }
                 Spacer(Modifier.height(9.dp))
                 Row(Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(15.dp))
                     .background(Color(a.ink).copy(alpha = .07f)).padding(horizontal = 12.dp),
                     verticalAlignment = Alignment.CenterVertically) {
-                    val text = if (query.isEmpty()) "搜索应用名称或包名" else query
+                    val text = if (query.isEmpty()) a.s.searchHint else query
                     Box(Modifier.weight(1f)) {
                         if (query.isEmpty()) UiText(text, a.muted, 15)
                         BasicTextField(value = query, onValueChange = { query = it },
@@ -194,7 +200,7 @@ private fun PickerOverlay(a: MainActivity, backdrop: Backdrop) {
                 val all = apps
                 if (all == null) {
                     Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                        UiText("正在读取可启动的应用…", a.muted, 14)
+                        UiText(a.s.loadingApps, a.muted, 14)
                     }
                 } else {
                     val q = query.trim().lowercase(Locale.ROOT)
@@ -203,7 +209,7 @@ private fun PickerOverlay(a: MainActivity, backdrop: Backdrop) {
                     }
                     if (filtered.isEmpty()) {
                         Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                            UiText(if (all.isEmpty()) "未发现可启动的应用" else "没有匹配的应用", a.muted, 14)
+                            UiText(if (all.isEmpty()) a.s.noAppsFound else a.s.noMatchingApps, a.muted, 14)
                         }
                     } else {
                         LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
@@ -221,7 +227,7 @@ private fun PickerOverlay(a: MainActivity, backdrop: Backdrop) {
                                         Spacer(Modifier.height(3.dp))
                                         UiText(item.pkg, a.muted, 11)
                                     }
-                                    UiText(if (added) "已添加" else "＋", if (added) a.muted else a.jade, 15)
+                                    UiText(if (added) a.s.added else "＋", if (added) a.muted else a.jade, 15)
                                 }
                             }
                         }
@@ -239,10 +245,10 @@ private fun DetailsOverlay(a: MainActivity, backdrop: Backdrop) {
         GlassPanel(backdrop, a.card, 30, Modifier.align(Alignment.Center).fillMaxWidth()
             .padding(horizontal = 20.dp).heightIn(max = maxSheetHeight)) {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(22.dp)) {
-                UiText("引擎详情", a.ink, 21, FontWeight.Medium)
+                UiText(a.s.engineDetails, a.ink, 21, FontWeight.Medium)
                 Spacer(Modifier.height(12.dp))
-                InfoRow("引擎", if (a.ready) "已初始化" else "未就绪", a)
-                InfoRow("授权状态", a.phase.ifEmpty { "未知" }, a)
+                InfoRow(a.s.engineLabel, if (a.ready) a.s.initialized else a.s.notReady, a)
+                InfoRow(a.s.authStatus, a.phase.ifEmpty { a.s.unknown }, a)
                 a.error?.let {
                     Spacer(Modifier.height(8.dp))
                     UiText(it, a.ink, 13, maxLines = 4)
@@ -251,11 +257,11 @@ private fun DetailsOverlay(a: MainActivity, backdrop: Backdrop) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     LiquidButton(onClick = { a.refresh() }, backdrop = backdrop,
                         surfaceColor = Color(a.wash).copy(alpha = .58f), modifier = Modifier.weight(1f)) {
-                        UiText("重新读取", a.jade, 15, FontWeight.Medium)
+                        UiText(a.s.reload, a.jade, 15, FontWeight.Medium)
                     }
                     LiquidButton(onClick = { a.dismiss() }, backdrop = backdrop,
                         surfaceColor = Color(a.wash).copy(alpha = .58f), modifier = Modifier.weight(1f)) {
-                        UiText("关闭", a.jade, 15, FontWeight.Medium)
+                        UiText(a.s.close, a.jade, 15, FontWeight.Medium)
                     }
                 }
             }
@@ -283,40 +289,40 @@ private fun ManageOverlay(a: MainActivity, backdrop: Backdrop) {
                     Column(Modifier.weight(1f)) {
                         UiText(a.manageTitle, a.ink, 20, FontWeight.Medium)
                         Spacer(Modifier.height(4.dp))
-                        UiText("实例 ${a.manageUser}", a.muted, 12)
+                        UiText("${a.s.instancePrefix} ${a.manageUser}", a.muted, 12)
                     }
-                    BasicText("关闭", Modifier.clickable { a.dismiss() }, style = TextStyle(Color(a.jade), 16.sp))
+                    BasicText(a.s.close, Modifier.clickable { a.dismiss() }, style = TextStyle(Color(a.jade), 16.sp))
                 }
                 Spacer(Modifier.height(16.dp))
                 if (!confirmDelete) {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         LiquidButton(onClick = { a.launch(a.managePkg, a.manageUser) }, backdrop = backdrop,
                             surfaceColor = Color(a.wash).copy(alpha = .58f), modifier = Modifier.weight(1f)) {
-                            UiText("启动", a.jade, 15, FontWeight.Medium)
+                            UiText(a.s.actionLaunch, a.jade, 15, FontWeight.Medium)
                         }
                         LiquidButton(onClick = { a.stop(a.managePkg, a.manageUser) }, backdrop = backdrop,
                             surfaceColor = Color(a.wash).copy(alpha = .58f), modifier = Modifier.weight(1f)) {
-                            UiText("停止", a.jade, 15, FontWeight.Medium)
+                            UiText(a.s.actionStop, a.jade, 15, FontWeight.Medium)
                         }
                     }
                     Spacer(Modifier.height(8.dp))
                     LiquidButton(onClick = { confirmDelete = true }, backdrop = backdrop,
                         surfaceColor = Color(0xFFB74835).copy(alpha = .22f), modifier = Modifier.fillMaxWidth()) {
-                        UiText("删除实例…", 0xFFB74835.toInt(), 15, FontWeight.Medium)
+                        UiText(a.s.deleteInstance, 0xFFB74835.toInt(), 15, FontWeight.Medium)
                     }
                 } else {
-                    UiText("删除「${a.manageTitle}」实例 ${a.manageUser}？", a.ink, 16, FontWeight.Medium)
+                    UiText(a.s.confirmDeleteMsg(a.manageTitle, a.manageUser), a.ink, 16, FontWeight.Medium)
                     Spacer(Modifier.height(6.dp))
-                    UiText("此实例的数据将被清除，原应用不受影响。", a.muted, 13, maxLines = 3)
+                    UiText(a.s.deleteHint, a.muted, 13, maxLines = 3)
                     Spacer(Modifier.height(14.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         LiquidButton(onClick = { confirmDelete = false }, backdrop = backdrop,
                             surfaceColor = Color(a.wash).copy(alpha = .58f), modifier = Modifier.weight(1f)) {
-                            UiText("取消", a.jade, 15, FontWeight.Medium)
+                            UiText(a.s.cancel, a.jade, 15, FontWeight.Medium)
                         }
                         LiquidButton(onClick = { a.delete(a.managePkg, a.manageUser) }, backdrop = backdrop,
                             surfaceColor = Color(0xFFB74835).copy(alpha = .30f), modifier = Modifier.weight(1f)) {
-                            UiText("确认删除", 0xFFB74835.toInt(), 15, FontWeight.Medium)
+                            UiText(a.s.confirmDelete, 0xFFB74835.toInt(), 15, FontWeight.Medium)
                         }
                     }
                 }
@@ -327,6 +333,7 @@ private fun ManageOverlay(a: MainActivity, backdrop: Backdrop) {
 
 @Composable
 private fun SplashOverlay(a: MainActivity) {
+    val desc = a.s.splashDesc
     AndroidView(factory = { Overture(it, a.bg, a.ink, a.jade) { if (a.overlay == "splash") a.dismiss() } },
-        modifier = Modifier.fillMaxSize(), update = { })
+        modifier = Modifier.fillMaxSize(), update = { it.contentDescription = desc })
 }

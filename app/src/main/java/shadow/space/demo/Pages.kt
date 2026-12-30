@@ -28,9 +28,6 @@ import com.kyant.backdrop.catalog.components.LiquidSlider
 import com.kyant.backdrop.catalog.components.LiquidToggle
 import kotlin.math.roundToInt
 
-private val verses = listOf("一剑入墨，万象归寂。", "行过风雪，自在江湖。", "墨有尽，意无穷。")
-private val themes = listOf("素纸藏锋", "玄墨夜行", "朱砂落印")
-
 @Composable
 private fun Caption(value: String, argb: Int, size: Int = 15, modifier: Modifier = Modifier, strong: Boolean = false) {
     BasicText(value, modifier, style = TextStyle(color = Color(argb), fontSize = size.sp,
@@ -77,19 +74,20 @@ fun Pages(a: MainActivity, page: Int, backdrop: Backdrop, modifier: Modifier) {
     val apps = rememberScrollState()
     val settings = rememberScrollState()
     val state = when (page) { 0 -> home; 1 -> apps; else -> settings }
+    val s = a.s
     Column(modifier.fillMaxSize().verticalScroll(state).padding(start = 19.dp, end = 19.dp, top = 32.dp, bottom = 130.dp)) {
         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
             if (page == 0) {
                 PortraitArt(Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)),
-                    dark = a.theme == 1, description = "墨染江湖头像")
+                    dark = a.theme == 1, description = s.avatarDesc)
                 Spacer(Modifier.width(10.dp))
             }
-            Caption(when (page) { 0 -> "墨染江湖"; 1 -> "应用"; else -> "设置" }, a.ink, if (page == 0) 25 else 33, strong = true)
+            Caption(when (page) { 0 -> s.appName; 1 -> s.tabApps; else -> s.tabSettings }, a.ink, if (page == 0) 25 else 33, strong = true)
             if (page == 0) {
                 Spacer(Modifier.width(7.dp))
                 Column(Modifier.rotate(5f).size(18.dp, 31.dp).background(Color(0xFFB74835), RoundedCornerShape(4.dp)),
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                    Caption("墨", -1, 10); Caption("染", -1, 10)
+                    Caption(s.badgeTop, -1, 10); Caption(s.badgeBottom, -1, 10)
                 }
             }
             Spacer(Modifier.weight(1f))
@@ -97,7 +95,7 @@ fun Pages(a: MainActivity, page: Int, backdrop: Backdrop, modifier: Modifier) {
                 val moon = page == 0
                 LiquidButton(onClick = { if (moon) a.save("theme", if (a.theme == 1) 0 else 1) else a.picker() },
                     backdrop = backdrop, surfaceColor = Color(a.card).copy(alpha = .64f),
-                    modifier = Modifier.size(48.dp).semantics { contentDescription = if (moon) "切换明暗" else "添加应用" }) {
+                    modifier = Modifier.size(48.dp).semantics { contentDescription = if (moon) s.toggleThemeDesc else s.addAppDesc }) {
                     Mark(if (moon) "moon" else "plus", a.ink, Modifier.requiredSize(23.dp))
                 }
             }
@@ -113,12 +111,13 @@ fun Pages(a: MainActivity, page: Int, backdrop: Backdrop, modifier: Modifier) {
 
 @Composable
 private fun Overview(a: MainActivity) {
+    val s = a.s
     val ok = a.error == null && a.ready && a.phase == "ACTIVE"
     val state = when {
-        ok -> "已激活"
-        a.error != null || a.phase == "ERROR" -> "状态异常"
-        a.ready -> "未激活"
-        else -> "未就绪"
+        ok -> s.statusActive
+        a.error != null || a.phase == "ERROR" -> s.statusError
+        a.ready -> s.statusInactive
+        else -> s.statusNotReady
     }
     val shape = RoundedCornerShape(a.radius.dp)
     Row(Modifier.fillMaxWidth().height(196.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -127,14 +126,14 @@ private fun Overview(a: MainActivity) {
             Column(Modifier.padding(17.dp, 19.dp)) {
                 Caption(state, a.jade, 24, strong = true)
                 Spacer(Modifier.height(6.dp))
-                Caption(if (ok) "引擎就绪" else "查看详情  ›", a.jade, 13)
+                Caption(if (ok) s.engineReady else "${s.viewDetails}  ${s.chevron}", a.jade, 13)
             }
         }
         Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            listOf("我的应用" to a.clones.size, "运行中" to a.live.size).forEach { (label, count) ->
+            listOf(s.myApps to a.clones.size, s.running to a.live.size).forEach { (label, count) ->
                 Column(Modifier.weight(1f).fillMaxWidth().clip(shape).background(Color(a.card)).clickable { a.open(1) }
                     .padding(horizontal = 17.dp), verticalArrangement = Arrangement.Center) {
-                    Caption("$label  ›", a.muted, 14)
+                    Caption("$label  ${s.chevron}", a.muted, 14)
                     Caption(count.toString(), a.ink, 29, strong = true)
                 }
             }
@@ -143,7 +142,7 @@ private fun Overview(a: MainActivity) {
     if (a.opt("scene")) {
         Spacer(Modifier.height(16.dp))
         Box(Modifier.fillMaxWidth().height(136.dp).clip(shape).background(Color(a.card))
-            .clickable { a.save("poem", (a.poem + 1) % verses.size) }) {
+            .clickable { a.save("poem", (a.poem + 1) % s.verses.size) }) {
             PortraitArt(Modifier.align(Alignment.CenterEnd).fillMaxHeight().aspectRatio(1f), dark = a.theme == 1)
             androidx.compose.foundation.Canvas(Modifier.matchParentSize()) {
                 drawRect(androidx.compose.ui.graphics.Brush.horizontalGradient(
@@ -151,20 +150,20 @@ private fun Overview(a: MainActivity) {
                     .72f to Color(a.card).copy(alpha = .78f), 1f to Color(a.card).copy(alpha = .04f)))
             }
             Column(Modifier.padding(18.dp, 21.dp)) {
-                Caption("墨 染 · 藏 锋", a.muted, 11)
+                Caption(s.bannerTag, a.muted, 11)
                 Spacer(Modifier.height(9.dp))
-                Caption(verses.getOrElse(a.poem) { verses.first() }, a.ink, 16, strong = true)
+                Caption(s.verses.getOrElse(a.poem) { s.verses.first() }, a.ink, 16, strong = true)
                 Spacer(Modifier.height(14.dp))
-                Caption("一方天地，自在其间", a.muted, 11)
+                Caption(s.bannerSubtitle, a.muted, 11)
             }
         }
     }
-    Section(a, "空间概览")
+    Section(a, s.sectionOverview)
     Panel(a, Modifier.clickable { a.details() }) {
-        SettingRow(a, "设备型号") { Caption(Build.MODEL, a.muted, 14) }; Split()
-        SettingRow(a, "系统版本") { Caption("Android ${Build.VERSION.RELEASE}", a.muted, 14) }; Split()
-        SettingRow(a, "处理器架构") { Caption(Build.SUPPORTED_ABIS.firstOrNull() ?: "—", a.muted, 14) }; Split()
-        VersionRow(a, "应用版本")
+        SettingRow(a, s.deviceModel) { Caption(Build.MODEL, a.muted, 14) }; Split()
+        SettingRow(a, s.systemVersion) { Caption("Android ${Build.VERSION.RELEASE}", a.muted, 14) }; Split()
+        SettingRow(a, s.cpuArch) { Caption(Build.SUPPORTED_ABIS.firstOrNull() ?: "—", a.muted, 14) }; Split()
+        VersionRow(a, s.appVersion)
     }
 }
 
@@ -176,14 +175,15 @@ private fun VersionRow(a: MainActivity, label: String) {
 
 @Composable
 private fun Applications(a: MainActivity, backdrop: Backdrop) {
+    val s = a.s
     Panel(a) {
         if (a.clones.isEmpty()) {
             val canAdd = a.ready && a.error == null
             Column(Modifier.fillMaxWidth().clickable { if (canAdd) a.picker() else a.details() }
                 .padding(vertical = 42.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Caption(if (canAdd) "江湖初见" else "引擎暂不可用", a.ink, 18)
+                Caption(if (canAdd) s.emptyReadyTitle else s.emptyUnavailTitle, a.ink, 18)
                 Spacer(Modifier.height(7.dp))
-                Caption(if (canAdd) "轻点右上角 ＋ 添加应用" else "查看引擎详情  ›", a.muted, 14)
+                Caption(if (canAdd) s.emptyReadyHint else "${s.emptyUnavailHint}  ${s.chevron}", a.muted, 14)
             }
         }
         a.clones.sortedWith(compareBy({ DefaultGames.order(it.packageName) }, { it.userId })).forEachIndexed { index, clone ->
@@ -205,12 +205,12 @@ private fun Applications(a: MainActivity, backdrop: Backdrop) {
                         Column(Modifier.weight(1f).padding(horizontal = 11.dp)) {
                             Caption(name, a.ink, 17, strong = true)
                             Spacer(Modifier.height(4.dp))
-                            Caption(if (failed) "启动失败" else if (running) "进程运行中" else "未运行", if (failed) 0xffbf4939.toInt() else if (running) a.jade else a.muted, 12)
+                            Caption(if (failed) s.stateFailed else if (running) s.stateRunning else s.stateStopped, if (failed) 0xffbf4939.toInt() else if (running) a.jade else a.muted, 12)
                         }
                     }
                     LiquidButton(onClick = { if (running) a.stop(pkg, user) else a.launch(pkg, user) }, backdrop = backdrop,
                         surfaceColor = Color(a.wash).copy(alpha = .55f), modifier = Modifier.height(40.dp)) {
-                        Caption(if (failed) "重试" else if (running) "停止" else "启动", a.jade, 15, strong = true)
+                        Caption(if (failed) s.actionRetry else if (running) s.actionStop else s.actionLaunch, a.jade, 15, strong = true)
                     }
                 }
             }
@@ -244,8 +244,9 @@ private fun PreferenceSlider(a: MainActivity, backdrop: Backdrop, title: String,
 
 @Composable
 private fun Preferences(a: MainActivity, backdrop: Backdrop) {
+    val s = a.s
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-        themes.forEachIndexed { i, name ->
+        s.themes.forEachIndexed { i, name ->
             val chosen = i == a.theme
             LiquidButton(onClick = { a.save("theme", i) }, backdrop = backdrop,
                 surfaceColor = if (chosen) Color(a.jade) else Color(a.wash).copy(alpha = .6f),
@@ -254,22 +255,33 @@ private fun Preferences(a: MainActivity, backdrop: Backdrop) {
             }
         }
     }
-    Section(a, "外观")
-    Panel(a) {
-        PreferenceSlider(a, backdrop, "卡片圆角", "corner", a.radius, 8); Split()
-        PreferenceSlider(a, backdrop, "玻璃模糊", "blur", a.blur, 6); Split()
-        PreferenceSwitch(a, backdrop, "首页墨影", "scene"); Split()
-        PreferenceSwitch(a, backdrop, "导航文字", "labels")
+    Section(a, s.sectionLanguage)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+        listOf("ar" to "العربية", "en" to "English").forEach { (code, label) ->
+            val chosen = a.lang == code
+            LiquidButton(onClick = { a.setLanguage(code) }, backdrop = backdrop,
+                surfaceColor = if (chosen) Color(a.jade) else Color(a.wash).copy(alpha = .6f),
+                modifier = Modifier.weight(1f).height(44.dp).semantics { selected = chosen }) {
+                Caption(label, if (chosen) a.bg else a.jade, 14, strong = true)
+            }
+        }
     }
-    Section(a, "动效与触感")
+    Section(a, s.sectionAppearance)
     Panel(a) {
-        PreferenceSwitch(a, backdrop, "启动动画", "intro"); Split()
-        PreferenceSwitch(a, backdrop, "轻触反馈", "touch"); Split()
-        SettingRow(a, "重播剑影开场", { a.splash() }) { Caption("›", a.muted, 21) }
+        PreferenceSlider(a, backdrop, s.cardRadius, "corner", a.radius, 8); Split()
+        PreferenceSlider(a, backdrop, s.glassBlur, "blur", a.blur, 6); Split()
+        PreferenceSwitch(a, backdrop, s.homeBanner, "scene"); Split()
+        PreferenceSwitch(a, backdrop, s.navLabels, "labels")
     }
-    Section(a, "关于")
+    Section(a, s.sectionMotion)
     Panel(a) {
-        SettingRow(a, "引擎详情", { a.details() }) { Caption("›", a.muted, 21) }; Split()
-        VersionRow(a, "墨染江湖")
+        PreferenceSwitch(a, backdrop, s.launchAnim, "intro"); Split()
+        PreferenceSwitch(a, backdrop, s.haptics, "touch"); Split()
+        SettingRow(a, s.replayIntro, { a.splash() }) { Caption(s.chevron, a.muted, 21) }
+    }
+    Section(a, s.sectionAbout)
+    Panel(a) {
+        SettingRow(a, s.engineDetails, { a.details() }) { Caption(s.chevron, a.muted, 21) }; Split()
+        VersionRow(a, s.appName)
     }
 }
