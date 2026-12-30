@@ -1,0 +1,1 @@
+AndroidLiquidGlass 2.0.2, Copyright 2025 Kyant, Apache 2.0. Shaders.kt and LiquidBottomTabs.kt adapted for Android Views and drag interaction in Moran.
