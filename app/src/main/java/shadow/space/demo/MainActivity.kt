@@ -1,10 +1,10 @@
 package shadow.space.demo
 
 import android.content.Context
-import android.content.Intent
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import android.view.WindowManager
 import android.view.inputmethod.InputMethodManager
 import android.widget.Toast
@@ -12,12 +12,15 @@ import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import shadow.space.ShadowSpace
-import shadow.space.api.CloneInfo
-import shadow.space.host.ShadowSpaceHost
+import com.fvbox.lib.FCore
+import java.io.File
+import kotlin.concurrent.thread
+
+data class SpaceApp(val packageName: String, val userId: Int)
 
 class MainActivity : ComponentActivity() {
     var bg by mutableIntStateOf(0xFFF4F4EF.toInt())
@@ -39,19 +42,26 @@ class MainActivity : ComponentActivity() {
     var ready by mutableStateOf(false)
     var phase by mutableStateOf("")
     var error by mutableStateOf<String?>(null)
-    var clones by mutableStateOf<List<CloneInfo>>(emptyList())
+    var clones by mutableStateOf<List<SpaceApp>>(emptyList())
     var live by mutableStateOf<Set<String>>(emptySet())
     var overlay by mutableStateOf("")
     var manageTitle by mutableStateOf("")
     var managePkg by mutableStateOf("")
-    var manageUser by mutableIntStateOf(1)
+    var manageUser by mutableIntStateOf(0)
+    var failed by mutableStateOf<Set<String>>(emptySet())
+
+    // Online updater state
+    var checkingUpdate by mutableStateOf(false)
+    var updateInfo by mutableStateOf<UpdateInfo?>(null)
+    var downloadingUpdate by mutableStateOf(false)
+    var downloadProgress by mutableFloatStateOf(0f)
+    var downloadedApk by mutableStateOf<File?>(null)
+    var updateError by mutableStateOf<String?>(null)
 
     private lateinit var pref: android.content.SharedPreferences
     private val handler = Handler(Looper.getMainLooper())
     private val refreshTask = Runnable { refresh() }
-    var failed by mutableStateOf<Set<String>>(emptySet())
-    private val attemptedDefaults = HashSet<String>()
-    private var addingDefaults = false
+    private var autoCheckedThisSession = false
 
     private fun colorsFor(which: Int): IntArray = when (which) {
         0 -> intArrayOf(0xFFF5F3EE.toInt(), 0xFFFFFEFB.toInt(), 0xFF202020.toInt(), 0xFF78756F.toInt(), 0xFF393735.toInt(), 0xFFE6E2DB.toInt())
@@ -98,31 +108,10 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         refresh()
-        ensureDefaultGames()
-    }
-
-    private fun ensureDefaultGames() {
-        if (!ready || addingDefaults) return
-        addingDefaults = true
-        try {
-            for (pkg in DefaultGames.packages()) {
-                val exists = clones.any { it.packageName == pkg && it.userId == DefaultGames.USER_ID }
-                if (exists || pkg in attemptedDefaults) continue
-                val installed = try {
-                    packageManager.getApplicationInfo(pkg, 0)
-                    true
-                } catch (_: android.content.pm.PackageManager.NameNotFoundException) { false }
-                if (!installed) continue
-                attemptedDefaults.add(pkg)
-                try {
-                    ShadowSpace.createClone(pkg, DefaultGames.USER_ID)
-                    android.util.Log.i("MoranDefaults", "Default instance requested pkg=$pkg user=1")
-                } catch (t: Throwable) {
-                    android.util.Log.e("MoranDefaults", "Default instance failed pkg=$pkg", t)
-                }
-            }
-            refresh()
-        } finally { addingDefaults = false }
+        if (!autoCheckedThisSession && opt("auto_update")) {
+            autoCheckedThisSession = true
+            checkForUpdates(silent = true)
+        }
     }
 
     override fun onDestroy() {
@@ -164,27 +153,60 @@ class MainActivity : ComponentActivity() {
         tick++
     }
 
+    private fun defaultUserId(): Int {
+        return try {
+            val users = FCore.get().users
+            if (users.isEmpty()) {
+                FCore.get().createUser(0)
+                0
+            } else {
+                users.first().id
+            }
+        } catch (_: Throwable) {
+            0
+        }
+    }
+
     fun refresh() {
         if (isDestroyed || isFinishing) return
         error = DemoApp.problem
         var ok = false
         var currentPhase = ""
-        val list = ArrayList<CloneInfo>()
+        val list = ArrayList<SpaceApp>()
         val running = HashSet<String>()
         try {
-            if (error == null) {
-                ok = ShadowSpaceHost.isInitialized()
-                currentPhase = if (ok) ShadowSpaceHost.getActivationPhase() else s.notReady
-                if (ok) {
-                    list.addAll(ShadowSpace.getClones())
-                    for (p in ShadowSpace.getRunningCloneProcesses()) running.add(p.packageName + ":" + p.userId)
+            if (error == null && DemoApp.initialized) {
+                val core = FCore.get()
+                ok = true
+                currentPhase = "ACTIVE"
+                val users = try { core.users } catch (_: Throwable) { emptyList() }
+                val userIds = if (users.isEmpty()) listOf(0) else users.map { it.id }
+                for (uid in userIds) {
+                    val installed = try { core.getInstalledApplications(uid) } catch (_: Throwable) { emptyList() }
+                    for (item in installed) {
+                        val pkg = item.packageName ?: continue
+                        list.add(SpaceApp(pkg, uid))
+                        val isRun = try { core.isRunning(pkg, uid) } catch (_: Throwable) { false }
+                        if (isRun) running.add("$pkg:$uid")
+                    }
                 }
+            } else if (error == null) {
+                currentPhase = s.notReady
+            } else {
+                currentPhase = "ERROR"
             }
-        } catch (t: Throwable) { error = t.toString() }
-        ready = ok; phase = currentPhase; clones = list; live = running - failed
+        } catch (t: Throwable) {
+            error = t.toString()
+            currentPhase = "ERROR"
+            Log.e("NasaSpace", "refresh failed", t)
+        }
+        ready = ok
+        phase = currentPhase
+        clones = list
+        live = running - failed
     }
 
-    private fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
+    fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
 
     fun dismiss() {
         try { getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(window.decorView.windowToken, 0) } catch (_: Throwable) {}
@@ -195,14 +217,13 @@ class MainActivity : ComponentActivity() {
     fun details() { overlay = "details" }
     fun picker() { if (!ready) details() else overlay = "picker" }
     fun splash() { overlay = "splash" }
+    fun openUpdate() { overlay = "update" }
     fun manage(title: String, pkg: String, user: Int) {
         manageTitle = title; managePkg = pkg; manageUser = user; overlay = "manage"
     }
 
     private fun scheduleRefresh() {
-        // The SDK starts/stops clone processes asynchronously. Poll a few times
-        // so the UI converges without requiring the user to leave the page.
-        for (delay in longArrayOf(200L, 500L, 900L, 1500L, 2500L)) {
+        for (delay in longArrayOf(250L, 650L, 1200L, 2200L)) {
             handler.postDelayed(refreshTask, delay)
         }
     }
@@ -217,13 +238,30 @@ class MainActivity : ComponentActivity() {
 
     fun addOne(pkg: String) {
         if (overlay == "picker" && !ready) return
-        runSdk {
-            if (ShadowSpace.getClones().any { it.packageName == pkg }) {
-                toast(s.toastAlreadyAdded)
-            } else if (ShadowSpace.createClone(pkg, 1) == null) {
-                toast(s.toastCreateFailed)
-            } else {
-                toast(s.toastAdded)
+        dismiss()
+        if (!ready) { details(); return }
+        thread {
+            val userId = defaultUserId()
+            val already = try { FCore.get().isInstalled(pkg, userId) } catch (_: Throwable) { false }
+            if (already) {
+                handler.post { toast(s.toastAlreadyAdded); refresh() }
+                return@thread
+            }
+            val result = try {
+                FCore.get().installPackageAsUser(pkg, userId)
+            } catch (t: Throwable) {
+                Log.e("NasaSpace", "installPackageAsUser failed pkg=$pkg", t)
+                null
+            }
+            handler.post {
+                if (result != null && result.success) {
+                    toast(s.toastAdded)
+                } else {
+                    val msg = result?.msg?.takeIf { it.isNotBlank() }
+                    toast(if (msg != null) "${s.toastCreateFailed}: $msg" else s.toastCreateFailed)
+                }
+                refresh()
+                scheduleRefresh()
             }
         }
     }
@@ -232,36 +270,111 @@ class MainActivity : ComponentActivity() {
         dismiss()
         val key = "$pkg:$user"
         if (!ready) { details(); return }
-        if (clones.none { it.packageName == pkg && it.userId == user }) return
-        // Match the successful Demo: refresh the bridge, then create+launch
-        // together on the Activity's main thread. A true result is acceptance,
-        // not proof that the guest reached a game screen.
-        val accepted = try {
-            check(Looper.myLooper() == Looper.getMainLooper())
-            try {
-                val bridge = DemoApp.refreshLaunchBridge(this)
-                android.util.Log.i("MoranLaunch", "TintBridge.q=$bridge pkg=$pkg user=$user")
-            } catch (t: Throwable) {
-                android.util.Log.e("MoranLaunch", "TintBridge.q failed; continuing original host path", t)
-            }
-            ShadowSpaceHost.createAndLaunch(pkg, user)
+        val ok = try {
+            FCore.get().launchApk(pkg, user)
+            true
         } catch (t: Throwable) {
-            android.util.Log.e("MoranLaunch", "createAndLaunch exception pkg=$pkg user=$user", t)
+            Log.e("NasaSpace", "launchApk failed pkg=$pkg user=$user", t)
             false
         }
-        android.util.Log.i("MoranLaunch", "createAndLaunch pkg=$pkg user=$user accepted=$accepted")
-        failed = if (accepted) failed - key else failed + key
-        if (!accepted) toast(s.toastLaunchFailed)
+        failed = if (ok) failed - key else failed + key
+        if (!ok) toast(s.toastLaunchFailed)
         refresh()
         scheduleRefresh()
     }
 
     fun stop(pkg: String, user: Int) = runSdk {
-        ShadowSpace.stopClone(pkg, user)
+        FCore.get().stopPackage(pkg, user)
         failed = failed - "$pkg:$user"
     }
+
     fun delete(pkg: String, user: Int) = runSdk {
-        ShadowSpace.deleteClone(pkg, user)
+        FCore.get().uninstallPackageAsUser(pkg, user)
         failed = failed - "$pkg:$user"
+    }
+
+    fun restartEngine() {
+        try {
+            FCore.get().restartCoreSystem()
+            toast(s.engineRestarted)
+        } catch (t: Throwable) {
+            toast(t.toString())
+        }
+        refresh()
+        scheduleRefresh()
+    }
+
+    // Online updater actions
+    fun checkForUpdates(silent: Boolean = false) {
+        if (checkingUpdate || downloadingUpdate) return
+        checkingUpdate = true
+        updateError = null
+        if (!silent) {
+            toast(s.checkingUpdates)
+        }
+        thread {
+            val result = AppUpdater.checkLatest(this)
+            handler.post {
+                checkingUpdate = false
+                when (result) {
+                    is UpdateCheckResult.Available -> {
+                        updateInfo = result.info
+                        downloadedApk = null
+                        downloadProgress = 0f
+                        updateError = null
+                        openUpdate()
+                    }
+                    is UpdateCheckResult.UpToDate -> {
+                        if (!silent) toast("${s.updateUpToDate} (v${result.currentVersion})")
+                    }
+                    is UpdateCheckResult.Error -> {
+                        updateError = result.message
+                        if (!silent) toast(s.updateError(result.message))
+                    }
+                }
+            }
+        }
+    }
+
+    fun startUpdateDownload() {
+        val info = updateInfo ?: return
+        if (downloadingUpdate) return
+        val existing = downloadedApk
+        if (existing != null && existing.exists()) {
+            triggerInstall(existing)
+            return
+        }
+        downloadingUpdate = true
+        downloadProgress = 0f
+        updateError = null
+        thread {
+            try {
+                val apk = AppUpdater.downloadApk(this, info.apkUrl) { progress ->
+                    handler.post { downloadProgress = progress }
+                }
+                handler.post {
+                    downloadingUpdate = false
+                    downloadedApk = apk
+                    triggerInstall(apk)
+                }
+            } catch (t: Throwable) {
+                handler.post {
+                    downloadingUpdate = false
+                    updateError = t.message ?: t.javaClass.simpleName
+                }
+            }
+        }
+    }
+
+    fun triggerInstall(apk: File) {
+        if (!AppUpdater.canInstall(this)) {
+            AppUpdater.openInstallPermissionSettings(this)
+            return
+        }
+        try {
+            AppUpdater.installApk(this, apk)
+        } catch (t: Throwable) {
+            updateError = t.message ?: t.javaClass.simpleName
+        }
     }
 }

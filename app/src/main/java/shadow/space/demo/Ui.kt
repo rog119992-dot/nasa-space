@@ -136,6 +136,7 @@ fun MoranRoot(a: MainActivity) {
                 "picker" -> PickerOverlay(a, backdrop)
                 "details" -> DetailsOverlay(a, backdrop)
                 "manage" -> ManageOverlay(a, backdrop)
+                "update" -> UpdateOverlay(a, backdrop)
                 "splash" -> SplashOverlay(a)
             }
         }
@@ -247,7 +248,7 @@ private fun DetailsOverlay(a: MainActivity, backdrop: Backdrop) {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(22.dp)) {
                 UiText(a.s.engineDetails, a.ink, 21, FontWeight.Medium)
                 Spacer(Modifier.height(12.dp))
-                InfoRow(a.s.engineLabel, if (a.ready) a.s.initialized else a.s.notReady, a)
+                InfoRow(a.s.engineLabel, if (a.ready) "SpaceCore (${a.s.initialized})" else a.s.notReady, a)
                 InfoRow(a.s.authStatus, a.phase.ifEmpty { a.s.unknown }, a)
                 a.error?.let {
                     Spacer(Modifier.height(8.dp))
@@ -263,6 +264,11 @@ private fun DetailsOverlay(a: MainActivity, backdrop: Backdrop) {
                         surfaceColor = Color(a.wash).copy(alpha = .58f), modifier = Modifier.weight(1f)) {
                         UiText(a.s.close, a.jade, 15, FontWeight.Medium)
                     }
+                }
+                Spacer(Modifier.height(8.dp))
+                LiquidButton(onClick = { a.restartEngine() }, backdrop = backdrop,
+                    surfaceColor = Color(a.wash).copy(alpha = .42f), modifier = Modifier.fillMaxWidth()) {
+                    UiText(a.s.restartEngine, a.jade, 14, FontWeight.Medium)
                 }
             }
         }
@@ -324,6 +330,70 @@ private fun ManageOverlay(a: MainActivity, backdrop: Backdrop) {
                             surfaceColor = Color(0xFFB74835).copy(alpha = .30f), modifier = Modifier.weight(1f)) {
                             UiText(a.s.confirmDelete, 0xFFB74835.toInt(), 15, FontWeight.Medium)
                         }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun UpdateOverlay(a: MainActivity, backdrop: Backdrop) {
+    val info = a.updateInfo ?: return
+    val current = remember(a) { AppUpdater.currentVersion(a) }
+    val maxSheetHeight = LocalConfiguration.current.screenHeightDp.dp * .82f
+    ModalScrim({ if (!a.downloadingUpdate && a.overlay == "update") a.dismiss() }) {
+        GlassPanel(backdrop, a.card, 30, Modifier.align(Alignment.Center).fillMaxWidth()
+            .padding(horizontal = 20.dp).heightIn(max = maxSheetHeight)) {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(22.dp)) {
+                UiText(a.s.updateAvailableTitle, a.ink, 21, FontWeight.Medium)
+                Spacer(Modifier.height(10.dp))
+                UiText(a.s.newVersionLabel(info.version), a.jade, 15, FontWeight.Medium)
+                Spacer(Modifier.height(4.dp))
+                UiText(a.s.currentVersionLabel(current), a.muted, 13)
+                if (info.notes.isNotBlank()) {
+                    Spacer(Modifier.height(12.dp))
+                    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                        .background(Color(a.ink).copy(alpha = .06f)).padding(12.dp)) {
+                        UiText(info.notes, a.ink, 13, maxLines = 10)
+                    }
+                }
+                if (a.downloadingUpdate) {
+                    Spacer(Modifier.height(14.dp))
+                    val pct = (a.downloadProgress * 100f).toInt().coerceIn(0, 100)
+                    UiText(a.s.downloadingUpdate(pct), a.jade, 14, FontWeight.Medium)
+                    Spacer(Modifier.height(8.dp))
+                    Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp))
+                        .background(Color(a.ink).copy(alpha = .12f))) {
+                        Box(Modifier.fillMaxWidth(a.downloadProgress.coerceIn(0.02f, 1f)).fillMaxHeight()
+                            .clip(RoundedCornerShape(4.dp)).background(Color(a.jade)))
+                    }
+                }
+                a.updateError?.let {
+                    Spacer(Modifier.height(10.dp))
+                    UiText(a.s.updateError(it), 0xFFB74835.toInt(), 13, maxLines = 4)
+                }
+                Spacer(Modifier.height(16.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (!a.downloadingUpdate) {
+                        LiquidButton(onClick = { a.dismiss() }, backdrop = backdrop,
+                            surfaceColor = Color(a.wash).copy(alpha = .58f), modifier = Modifier.weight(1f)) {
+                            UiText(a.s.later, a.jade, 15, FontWeight.Medium)
+                        }
+                    }
+                    val actionLabel = when {
+                        a.downloadingUpdate -> "${(a.downloadProgress * 100f).toInt()}%"
+                        a.downloadedApk != null && !AppUpdater.canInstall(a) -> a.s.allowInstallPermission
+                        a.downloadedApk != null -> a.s.installUpdate
+                        else -> a.s.updateNow
+                    }
+                    LiquidButton(
+                        onClick = { if (!a.downloadingUpdate) a.startUpdateDownload() },
+                        backdrop = backdrop,
+                        surfaceColor = Color(a.jade),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        UiText(actionLabel, a.bg, 15, FontWeight.Medium)
                     }
                 }
             }

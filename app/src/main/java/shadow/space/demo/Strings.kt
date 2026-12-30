@@ -85,6 +85,23 @@ data class AppStrings(
     val toastLaunchFailed: String,
     // Splash
     val splashDesc: String,
+    // Online updater
+    val sectionUpdates: String,
+    val checkUpdates: String,
+    val autoCheckUpdates: String,
+    val checkingUpdates: String,
+    val updateAvailableTitle: String,
+    val updateUpToDate: String,
+    val updateError: (String) -> String,
+    val updateNow: String,
+    val downloadingUpdate: (Int) -> String,
+    val installUpdate: String,
+    val allowInstallPermission: String,
+    val later: String,
+    val newVersionLabel: (String) -> String,
+    val currentVersionLabel: (String) -> String,
+    val restartEngine: String,
+    val engineRestarted: String,
 )
 
 object Strings {
@@ -168,6 +185,22 @@ object Strings {
         toastAdded = "تمت الإضافة، يمكنك تشغيله من صفحة التطبيقات",
         toastLaunchFailed = "فشل طلب التشغيل، اضغط على اسم التطبيق لإيقافه أو إعادة المحاولة",
         splashDesc = "مقدمة التطبيق، اضغط للتخطي",
+        sectionUpdates = "التحديثات",
+        checkUpdates = "التحقق من التحديثات",
+        autoCheckUpdates = "فحص تلقائي عند التشغيل",
+        checkingUpdates = "جارٍ التحقق من وجود تحديثات…",
+        updateAvailableTitle = "يتوفر تحديث جديد",
+        updateUpToDate = "أنت تستخدم أحدث إصدار",
+        updateError = { msg -> "تعذر التحقق من التحديث: $msg" },
+        updateNow = "تحديث الآن",
+        downloadingUpdate = { pct -> "جارٍ التنزيل… $pct%" },
+        installUpdate = "تثبيت التحديث",
+        allowInstallPermission = "السماح بتثبيت التطبيقات",
+        later = "لاحقاً",
+        newVersionLabel = { v -> "الإصدار الجديد: v$v" },
+        currentVersionLabel = { v -> "الإصدار الحالي: v$v" },
+        restartEngine = "إعادة تشغيل المحرك",
+        engineRestarted = "تمت إعادة تشغيل محرك SpaceCore",
     )
 
     val en = AppStrings(
@@ -250,6 +283,22 @@ object Strings {
         toastAdded = "Added — launch it from the Apps tab",
         toastLaunchFailed = "Launch failed — tap the app name to stop or retry",
         splashDesc = "Intro animation, tap to skip",
+        sectionUpdates = "Updates",
+        checkUpdates = "Check for Updates",
+        autoCheckUpdates = "Auto-check on Launch",
+        checkingUpdates = "Checking for updates…",
+        updateAvailableTitle = "Update Available",
+        updateUpToDate = "You are on the latest version",
+        updateError = { msg -> "Update check failed: $msg" },
+        updateNow = "Update Now",
+        downloadingUpdate = { pct -> "Downloading… $pct%" },
+        installUpdate = "Install Update",
+        allowInstallPermission = "Allow App Installs",
+        later = "Later",
+        newVersionLabel = { v -> "New version: v$v" },
+        currentVersionLabel = { v -> "Current version: v$v" },
+        restartEngine = "Restart Engine",
+        engineRestarted = "SpaceCore engine restarted",
     )
 
     fun of(code: String): AppStrings = if (code == "en") en else ar

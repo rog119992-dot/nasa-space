@@ -279,6 +279,13 @@ private fun Preferences(a: MainActivity, backdrop: Backdrop) {
         PreferenceSwitch(a, backdrop, s.haptics, "touch"); Split()
         SettingRow(a, s.replayIntro, { a.splash() }) { Caption(s.chevron, a.muted, 21) }
     }
+    Section(a, s.sectionUpdates)
+    Panel(a) {
+        SettingRow(a, s.checkUpdates, { a.checkForUpdates(silent = false) }) {
+            Caption(if (a.checkingUpdate) "…" else s.chevron, a.jade, 19, strong = true)
+        }; Split()
+        PreferenceSwitch(a, backdrop, s.autoCheckUpdates, "auto_update")
+    }
     Section(a, s.sectionAbout)
     Panel(a) {
         SettingRow(a, s.engineDetails, { a.details() }) { Caption(s.chevron, a.muted, 21) }; Split()
